@@ -14,7 +14,7 @@ import {
   resolveOrCreateUserRole,
   syncPendingStaffCosts,
 } from './lib/db';
-import { auth, friendlyErrorMessage, googleProvider, testConnection } from './lib/firebase';
+import { auth, friendlyErrorMessage, getErrorCode, googleProvider, testConnection } from './lib/firebase';
 import type { NavPage, RoleRecord, SectionRecord } from './lib/types';
 import { DashboardPage } from './pages/DashboardPage';
 import { ExpensesPage } from './pages/ExpensesPage';
@@ -100,8 +100,14 @@ function StoreShell() {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
+      const code = getErrorCode(err);
       const msg = err instanceof Error ? err.message : 'Unable to sign in.';
-      if (!msg.includes('popup-closed-by-user')) {
+      if (
+        code !== 'auth/popup-closed-by-user' &&
+        code !== 'auth/cancelled-popup-request' &&
+        !msg.includes('popup-closed-by-user') &&
+        !msg.includes('cancelled-popup-request')
+      ) {
         setSignInError(friendlyErrorMessage(err));
       }
     } finally {

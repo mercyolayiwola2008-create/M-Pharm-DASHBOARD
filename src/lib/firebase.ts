@@ -75,8 +75,38 @@ export async function testConnection(): Promise<void> {
   }
 }
 
-export function friendlyErrorMessage(err: unknown): string {
+export function getErrorCode(err: unknown): string {
+  if (err && typeof err === 'object' && 'code' in err && typeof (err as { code?: unknown }).code === 'string') {
+    return (err as { code: string }).code;
+  }
   const raw = err instanceof Error ? err.message : String(err);
+  const match = raw.match(/\((auth\/[a-z0-9-]+)\)/i);
+  return match ? match[1].toLowerCase() : '';
+}
+
+export function friendlyErrorMessage(err: unknown): string {
+  const code = getErrorCode(err);
+  const raw = err instanceof Error ? err.message : String(err);
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  if (code === 'auth/unauthorized-domain' || raw.includes('auth/unauthorized-domain')) {
+    return `This domain (${hostname || 'published URL'}) is not authorized for Google Sign-In yet. Add "${hostname || 'this domain'}" in Firebase Console → Authentication → Settings → Authorized domains, then refresh and try again.`;
+  }
+  if (code === 'auth/popup-blocked' || raw.includes('auth/popup-blocked')) {
+    return 'Your browser blocked the Google Sign-In popup. Please allow pop-ups for this site and click Continue with Google again.';
+  }
+  if (code === 'auth/network-request-failed' || raw.includes('auth/network-request-failed')) {
+    return 'Network error while connecting to Google Sign-In. Check your internet connection and try again.';
+  }
+  if (code === 'auth/operation-not-allowed' || raw.includes('auth/operation-not-allowed')) {
+    return 'Google Sign-In is not enabled for this Firebase project. Enable Google under Firebase Console → Authentication → Sign-in method.';
+  }
+  if (code === 'auth/web-storage-unsupported' || raw.includes('auth/web-storage-unsupported')) {
+    return 'Your browser is blocking storage/cookies needed for sign-in. Try opening the app in Chrome or Safari outside private/in-app mode.';
+  }
+  if (code === 'auth/internal-error' || raw.includes('auth/internal-error')) {
+    return 'Google Sign-In hit a temporary error. Please refresh the page, allow pop-ups, and try again.';
+  }
   if (raw.includes('Quota exceeded')) {
     return 'Daily database quota reached. Quotas reset at midnight Pacific time.';
   }

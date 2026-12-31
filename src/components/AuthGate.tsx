@@ -1,4 +1,5 @@
-import { Lock, LogOut, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Copy, Lock, LogOut, ShieldCheck } from 'lucide-react';
 import { PrimaryButton, SecondaryButton } from './ui';
 
 export function SignInView({
@@ -10,6 +11,21 @@ export function SignInView({
   error: string | null;
   onSignIn: () => void;
 }) {
+  const [copiedDomain, setCopiedDomain] = useState(false);
+  const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+  const isDomainError = Boolean(error && error.includes('Authorized domains') && currentHost);
+
+  const handleCopyDomain = async () => {
+    if (!currentHost) return;
+    try {
+      await navigator.clipboard.writeText(currentHost);
+      setCopiedDomain(true);
+      window.setTimeout(() => setCopiedDomain(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#FFE5D4] flex items-center justify-center p-6">
       <div className="soft-card max-w-4xl w-full overflow-hidden grid grid-cols-1 md:grid-cols-2">
@@ -47,8 +63,18 @@ export function SignInView({
           </p>
 
           {error && (
-            <div className="mb-5 p-3.5 rounded-xl bg-[#FEECEC] text-[#B91C1C] text-xs font-medium leading-relaxed">
-              {error}
+            <div className="mb-5 p-3.5 rounded-xl bg-[#FEECEC] text-[#B91C1C] text-xs font-medium leading-relaxed space-y-2.5">
+              <p>{error}</p>
+              {isDomainError && (
+                <button
+                  type="button"
+                  onClick={() => void handleCopyDomain()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white text-[#1A1614] border border-[#F5C2C2] font-semibold hover:bg-[#FFF8F8] transition-colors"
+                >
+                  {copiedDomain ? <Check className="w-3.5 h-3.5 text-[#15803D]" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedDomain ? 'Copied!' : `Copy domain: ${currentHost}`}
+                </button>
+              )}
             </div>
           )}
 
