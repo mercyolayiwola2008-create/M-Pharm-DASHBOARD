@@ -158,7 +158,7 @@ export function SidebarLayout({
           </span>
         </header>
 
-        <main className="flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-9 py-6 lg:py-8">
+        <main className="flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-9 py-6 lg:py-8 pb-24 lg:pb-24">
           {children}
         </main>
       </div>

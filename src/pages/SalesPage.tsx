@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   Banknote,
   CreditCard,
   Minus,
@@ -7,6 +8,7 @@ import {
   Printer,
   Search,
   ShoppingBag,
+  ShoppingCart,
   Smartphone,
   Trash2,
 } from 'lucide-react';
@@ -82,6 +84,14 @@ export function SalesPage({
   const [activeReceiptCost, setActiveReceiptCost] = useState<SaleCostRecord | null>(null);
   const [recentSales, setRecentSales] = useState<SaleRecord[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const cartRef = useRef<HTMLDivElement>(null);
+
+  const scrollToCart = () => {
+    setTab('pos');
+    window.setTimeout(() => {
+      cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  };
 
   useEffect(() => {
     const t = window.setTimeout(async () => {
@@ -167,19 +177,22 @@ export function SalesPage({
       onToast({ tone: 'error', text: `${product.name} is expired and cannot be sold.` });
       return;
     }
+    const existing = cart.find((l) => l.product.productId === product.productId);
+    if (existing && existing.quantity >= product.quantity) {
+      onToast({ tone: 'error', text: `Maximum available stock is ${product.quantity}.` });
+      return;
+    }
+    const nextQty = existing ? existing.quantity + 1 : 1;
     setCart((prev) => {
-      const existing = prev.find((l) => l.product.productId === product.productId);
-      if (existing) {
-        if (existing.quantity >= product.quantity) {
-          onToast({ tone: 'error', text: `Maximum available stock is ${product.quantity}.` });
-          return prev;
-        }
+      const found = prev.find((l) => l.product.productId === product.productId);
+      if (found) {
         return prev.map((l) =>
           l.product.productId === product.productId ? { ...l, quantity: l.quantity + 1 } : l,
         );
       }
       return [...prev, { product, quantity: 1 }];
     });
+    onToast({ tone: 'success', text: `Added ${product.name} to cart (${nextQty}).` });
   };
 
   const updateCartQty = (productId: string, nextQty: number) => {
@@ -264,25 +277,38 @@ export function SalesPage({
             Sells the earliest-expiring batch first (FEFO). Expired stock is automatically blocked.
           </p>
         </div>
-        <div className="inline-flex p-1 rounded-xl bg-white shadow-[0_2px_10px_-4px_rgba(74,39,22,0.08)] self-start">
-          <button
-            type="button"
-            onClick={() => setTab('pos')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-              tab === 'pos' ? 'bg-[#F4A27A] text-[#1A1614]' : 'text-[#5C4D46] hover:text-[#1A1614]'
-            }`}
-          >
-            Quick sale
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('history')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-              tab === 'history' ? 'bg-[#F4A27A] text-[#1A1614]' : 'text-[#5C4D46] hover:text-[#1A1614]'
-            }`}
-          >
-            Recent receipts
-          </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <div className="inline-flex p-1 rounded-xl bg-white shadow-[0_2px_10px_-4px_rgba(74,39,22,0.08)]">
+            <button
+              type="button"
+              onClick={() => setTab('pos')}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                tab === 'pos' ? 'bg-[#F4A27A] text-[#1A1614]' : 'text-[#5C4D46] hover:text-[#1A1614]'
+              }`}
+            >
+              Quick sale
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('history')}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                tab === 'history' ? 'bg-[#F4A27A] text-[#1A1614]' : 'text-[#5C4D46] hover:text-[#1A1614]'
+              }`}
+            >
+              Recent receipts
+            </button>
+          </div>
+
+          {cartItemsCount > 0 && (
+            <button
+              type="button"
+              onClick={scrollToCart}
+              className="xl:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1A1614] text-white text-xs font-semibold shadow-[0_4px_14px_-4px_rgba(26,22,20,0.35)] hover:bg-[#322925] transition-colors whitespace-nowrap tabular-nums"
+            >
+              <ShoppingCart className="w-3.5 h-3.5" />
+              Cart ({cartItemsCount}) · {formatNaira(cartTotal)}
+            </button>
+          )}
         </div>
       </div>
 
@@ -320,16 +346,20 @@ export function SalesPage({
                   const blocked =
                     p.quantity <= 0 ||
                     (expInfo?.bucket === 'expired' && (p.activeBatchesCount ?? 1) <= 1);
+                  const inCartLine = cart.find((l) => l.product.productId === p.productId);
+                  const qtyInCart = inCartLine?.quantity ?? 0;
                   return (
                     <button
                       key={p.productId}
                       type="button"
-                      disabled={blocked}
+                      aria-disabled={blocked}
                       onClick={() => addToCart(p)}
-                      className={`soft-card p-4 text-left transition-all flex flex-col justify-between gap-3 ${
+                      className={`soft-card p-4 text-left transition-all flex flex-col justify-between gap-3 active:scale-[0.98] ${
                         blocked
-                          ? 'opacity-60 cursor-not-allowed'
-                          : 'hover:-translate-y-0.5 hover:shadow-[0_10px_28px_-8px_rgba(74,39,22,0.14)]'
+                          ? 'opacity-60 hover:opacity-75'
+                          : qtyInCart > 0
+                            ? 'ring-2 ring-[#F4A27A] bg-[#FFFBF8] shadow-[0_10px_28px_-8px_rgba(196,102,58,0.2)]'
+                            : 'hover:-translate-y-0.5 hover:shadow-[0_10px_28px_-8px_rgba(74,39,22,0.14)]'
                       }`}
                     >
                       <div>
@@ -348,6 +378,10 @@ export function SalesPage({
                           <StatusLabel tone="red" label="Expired" />
                         ) : p.quantity === 0 ? (
                           <StatusLabel tone="red" label="Out" />
+                        ) : qtyInCart > 0 ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F4A27A] text-[#1A1614] text-xs font-bold tabular-nums">
+                            {qtyInCart} in cart · +1
+                          </span>
                         ) : (
                           <span className="text-xs font-semibold text-[#C4663A]">+ Add</span>
                         )}
@@ -360,7 +394,7 @@ export function SalesPage({
           </div>
 
           {/* Cart */}
-          <div className="soft-card p-6 xl:sticky xl:top-6 space-y-5">
+          <div ref={cartRef} className="soft-card p-6 xl:sticky xl:top-6 scroll-mt-20 space-y-5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#1A1614]">Cart</h2>
               <span className="text-xs font-semibold text-[#63534B] tabular-nums">
@@ -454,8 +488,27 @@ export function SalesPage({
               >
                 {checkingOut ? 'Completing sale…' : 'Complete sale'}
               </PrimaryButton>
+              {cart.length === 0 && (
+                <p className="text-[11px] text-[#8A766C] text-center">
+                  Tap a product card first to enable Complete sale.
+                </p>
+              )}
             </div>
           </div>
+
+          {cartItemsCount > 0 && (
+            <button
+              type="button"
+              onClick={scrollToCart}
+              className="xl:hidden fixed bottom-[84px] right-5 z-30 inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-[#1A1614] text-white text-xs sm:text-sm font-bold shadow-[0_10px_28px_-6px_rgba(26,22,20,0.45)] hover:bg-[#322925] active:scale-95 transition-all no-print tabular-nums"
+            >
+              <ShoppingCart className="w-4 h-4 text-[#F4A27A]" />
+              <span>
+                {cartItemsCount} item{cartItemsCount === 1 ? '' : 's'} · {formatNaira(cartTotal)}
+              </span>
+              <ArrowDown className="w-4 h-4" />
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-5">

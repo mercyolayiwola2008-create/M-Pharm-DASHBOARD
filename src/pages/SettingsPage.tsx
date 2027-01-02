@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Plus, Trash2, UserPlus, X } from 'lucide-react';
+import { Check, Plus, RefreshCw, Trash2, UserPlus, X } from 'lucide-react';
 import {
   addSection,
   approveAccessRequest,
@@ -351,11 +351,25 @@ export function SettingsPage({
           </p>
         </div>
 
-        {requests.length > 0 && (
-          <div className="space-y-2">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#C4663A]">
               Access requests ({requests.filter((r) => r.status === 'pending').length} waiting)
             </p>
+            <button
+              type="button"
+              onClick={() => void loadAll()}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#5C4D46] hover:text-[#1A1614] px-2 py-1 rounded-lg hover:bg-[#FFF4EC] transition-colors"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Refresh
+            </button>
+          </div>
+          {requests.length === 0 ? (
+            <div className="px-4 py-4 rounded-2xl border border-[#EFE0D6] bg-[#FFFDFB] text-xs text-[#63534B]">
+              No pending requests yet. When a new staff member clicks <span className="font-semibold text-[#1A1614]">Continue with Google</span>, they will appear here for one-click approval.
+            </div>
+          ) : (
             <div className="divide-y divide-[#F4E8DF] border border-[#F0C8AE] rounded-2xl overflow-hidden bg-[#FFF9F4]">
               {requests.map((req) => (
                 <div key={req.uid} className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -399,8 +413,8 @@ export function SettingsPage({
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         <form onSubmit={handleInviteStaff} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3">
           <input

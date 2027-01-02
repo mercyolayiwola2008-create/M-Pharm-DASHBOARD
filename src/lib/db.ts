@@ -297,10 +297,10 @@ export async function ensurePendingAccessRequest(params: {
 
 export async function listAccessRequests(): Promise<AccessRequestRecord[]> {
   try {
-    const snap = await getDocs(
-      query(collection(db, 'accessRequests'), orderBy('requestedAt', 'desc'), limit(100)),
-    );
-    return snap.docs.map((d) => d.data() as AccessRequestRecord);
+    const snap = await getDocs(query(collection(db, 'accessRequests'), limit(100)));
+    return snap.docs
+      .map((d) => d.data() as AccessRequestRecord)
+      .sort((a, b) => (b.requestedAt || '').localeCompare(a.requestedAt || ''));
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'accessRequests');
   }
