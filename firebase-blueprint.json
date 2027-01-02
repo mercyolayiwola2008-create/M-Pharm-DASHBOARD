@@ -29,6 +29,20 @@
       },
       "required": ["email", "displayName", "role", "active", "addedBy", "createdAt"]
     },
+    "AccessRequest": {
+      "title": "AccessRequest",
+      "description": "Self-submitted access request created when an unapproved user signs in with Google, awaiting owner approval.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "approved", "declined"] },
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "status", "requestedAt", "updatedAt"]
+    },
     "Section": {
       "title": "Section",
       "description": "Store inventory section (Drugs, Toiletries, Snacks, Drinks and Water, Clothing, Others, or custom).",
@@ -364,6 +378,7 @@
   "firestore": {
     "/roles/{uid}": { "schema": { "$ref": "#/entities/RoleRecord" }, "description": "User role assignments" },
     "/staffAllowlist/{emailKey}": { "schema": { "$ref": "#/entities/StaffAllowlistEntry" }, "description": "Allowed staff emails managed by owner" },
+    "/accessRequests/{uid}": { "schema": { "$ref": "#/entities/AccessRequest" }, "description": "Pending staff sign-in requests awaiting owner approval" },
     "/sections/{sectionId}": { "schema": { "$ref": "#/entities/Section" }, "description": "Store sections" },
     "/suppliers/{supplierId}": { "schema": { "$ref": "#/entities/Supplier" }, "description": "Suppliers and delivery lead times" },
     "/products/{productId}": { "schema": { "$ref": "#/entities/Product" }, "description": "Staff-readable products without costs" },

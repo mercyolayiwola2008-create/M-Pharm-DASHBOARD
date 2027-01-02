@@ -45,6 +45,15 @@ export interface StaffAllowlistEntry {
   createdAt: string;
 }
 
+export interface AccessRequestRecord {
+  uid: string;
+  email: string;
+  displayName: string;
+  status: 'pending' | 'approved' | 'declined';
+  requestedAt: string;
+  updatedAt: string;
+}
+
 export interface SectionRecord {
   sectionId: string;
   name: string;

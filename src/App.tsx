@@ -11,6 +11,7 @@ import { SidebarLayout } from './components/SidebarLayout';
 import { ToastBanner, type ToastMessage } from './components/ui';
 import {
   ensureDefaultSections,
+  ensurePendingAccessRequest,
   resolveOrCreateUserRole,
   syncPendingStaffCosts,
 } from './lib/db';
@@ -33,6 +34,7 @@ function StoreShell() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [userRole, setUserRole] = useState<RoleRecord | null>(null);
   const [accessDeniedEmail, setAccessDeniedEmail] = useState<string | null>(null);
+  const [accessStatus, setAccessStatus] = useState<'pending' | 'declined' | 'paused'>('pending');
   const [signInLoading, setSignInLoading] = useState(false);
   const [signInError, setSignInError] = useState<string | null>(null);
 
@@ -60,6 +62,12 @@ function StoreShell() {
       });
       if (!role) {
         setUserRole(null);
+        const status = await ensurePendingAccessRequest({
+          uid: user.uid,
+          email: user.email || '',
+          displayName: user.displayName || user.email?.split('@')[0] || 'Staff Member',
+        });
+        setAccessStatus(status);
         setAccessDeniedEmail(user.email || 'Unknown email');
         return;
       }
@@ -160,6 +168,7 @@ function StoreShell() {
     return (
       <AccessPendingView
         email={accessDeniedEmail || firebaseUser.email || ''}
+        status={accessStatus}
         onSignOut={() => void handleSignOut()}
         onRetry={() => void loadRoleAndBootstrap(firebaseUser)}
       />

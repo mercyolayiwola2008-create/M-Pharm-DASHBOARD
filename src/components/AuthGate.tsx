@@ -98,26 +98,44 @@ export function SignInView({
 
 export function AccessPendingView({
   email,
+  status = 'pending',
   onSignOut,
   onRetry,
 }: {
   email: string;
+  status?: 'pending' | 'declined' | 'paused';
   onSignOut: () => void;
   onRetry: () => void;
 }) {
+  const title =
+    status === 'declined'
+      ? 'Access request declined'
+      : status === 'paused'
+        ? 'Access paused'
+        : 'Access request sent';
+
+  const body =
+    status === 'declined'
+      ? 'The store owner declined this request. Contact them directly if you think this was a mistake.'
+      : status === 'paused'
+        ? 'Your staff access is currently paused. Ask the M.Pharm Store owner to restore it under Settings → Team access.'
+        : 'Your request has been sent to the M.Pharm Store owner for one-click approval. Once approved, click Check access again below.';
+
   return (
     <div className="min-h-screen bg-[#FFE5D4] flex items-center justify-center p-6">
       <div className="soft-card max-w-md w-full p-8 text-center">
-        <div className="w-12 h-12 rounded-2xl bg-[#FEF6E7] text-[#B45309] flex items-center justify-center mx-auto mb-4">
+        <div
+          className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4 ${
+            status === 'declined' ? 'bg-[#FEECEC] text-[#B91C1C]' : 'bg-[#FEF6E7] text-[#B45309]'
+          }`}
+        >
           <Lock className="w-6 h-6" />
         </div>
-        <h1 className="text-xl font-bold text-[#1A1614] mb-2">Access pending approval</h1>
+        <h1 className="text-xl font-bold text-[#1A1614] mb-2">{title}</h1>
         <p className="text-sm text-[#63534B] leading-relaxed mb-2">
           You signed in as <span className="font-semibold text-[#1A1614]">{email}</span>.
         </p>
-        <p className="text-sm text-[#63534B] leading-relaxed mb-6">
-          Ask the M.Pharm Store owner to add this email under Settings → Team Access, then try again.
-        </p>
+        <p className="text-sm text-[#63534B] leading-relaxed mb-6">{body}</p>
         <div className="flex items-center justify-center gap-3">
           <PrimaryButton type="button" onClick={onRetry}>
             Check access again

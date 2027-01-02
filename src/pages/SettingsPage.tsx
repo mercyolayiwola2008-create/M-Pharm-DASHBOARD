@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2, UserPlus } from 'lucide-react';
+import { Check, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import {
   addSection,
+  approveAccessRequest,
+  declineAccessRequest,
+  deleteAccessRequest,
   deleteSection,
   ensureDefaultSections,
   getStoreSettings,
   inviteStaffEmail,
+  listAccessRequests,
   listRoles,
   listStaffAllowlist,
   removeStaffInvite,
@@ -15,6 +19,7 @@ import {
 import { friendlyErrorMessage } from '../lib/firebase';
 import { DEFAULT_SETTINGS } from '../lib/format';
 import type {
+  AccessRequestRecord,
   RoleRecord,
   SectionRecord,
   StaffAllowlistEntry,
@@ -44,6 +49,7 @@ export function SettingsPage({
   const [sections, setSections] = useState<SectionRecord[]>([]);
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [invites, setInvites] = useState<StaffAllowlistEntry[]>([]);
+  const [requests, setRequests] = useState<AccessRequestRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -55,11 +61,12 @@ export function SettingsPage({
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [st, sec, rls, inv] = await Promise.all([
+      const [st, sec, rls, inv, reqs] = await Promise.all([
         getStoreSettings(),
         ensureDefaultSections(true),
         listRoles(),
         listStaffAllowlist(),
+        listAccessRequests(),
       ]);
       setSettings({
         storeName: st.storeName,
@@ -74,6 +81,7 @@ export function SettingsPage({
       setSections(sec);
       setRoles(rls);
       setInvites(inv);
+      setRequests(reqs);
     } catch (err) {
       onToast({ tone: 'error', text: friendlyErrorMessage(err) });
     } finally {
@@ -145,6 +153,35 @@ export function SettingsPage({
       setStaffEmail('');
       setStaffName('');
       onToast({ tone: 'success', text: 'Staff email added to team allowlist.' });
+      await loadAll();
+    } catch (err) {
+      onToast({ tone: 'error', text: friendlyErrorMessage(err) });
+    }
+  };
+
+  const handleApproveRequest = async (req: AccessRequestRecord) => {
+    try {
+      await approveAccessRequest(req);
+      onToast({ tone: 'success', text: `${req.displayName} approved as Staff.` });
+      await loadAll();
+    } catch (err) {
+      onToast({ tone: 'error', text: friendlyErrorMessage(err) });
+    }
+  };
+
+  const handleDeclineRequest = async (req: AccessRequestRecord) => {
+    try {
+      await declineAccessRequest(req.uid);
+      onToast({ tone: 'success', text: `Declined request from ${req.email}.` });
+      await loadAll();
+    } catch (err) {
+      onToast({ tone: 'error', text: friendlyErrorMessage(err) });
+    }
+  };
+
+  const handleDeleteRequest = async (req: AccessRequestRecord) => {
+    try {
+      await deleteAccessRequest(req.uid);
       await loadAll();
     } catch (err) {
       onToast({ tone: 'error', text: friendlyErrorMessage(err) });
@@ -310,9 +347,60 @@ export function SettingsPage({
         <div>
           <h2 className="text-lg font-bold text-[#1A1614]">Team access</h2>
           <p className="text-sm text-[#63534B] mt-1">
-            Staff can sell and view stock, but Firestore security rules block them from seeing costs, profit, expenses, imports, or settings.
+            Staff who sign in with Google appear below for one-click approval—no need to type their email manually. Costs, profit, expenses, imports, and settings remain strictly owner-only.
           </p>
         </div>
+
+        {requests.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-[#C4663A]">
+              Access requests ({requests.filter((r) => r.status === 'pending').length} waiting)
+            </p>
+            <div className="divide-y divide-[#F4E8DF] border border-[#F0C8AE] rounded-2xl overflow-hidden bg-[#FFF9F4]">
+              {requests.map((req) => (
+                <div key={req.uid} className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#1A1614] truncate">{req.displayName}</p>
+                    <p className="text-xs text-[#63534B] truncate">{req.email}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <StatusLabel
+                      tone={req.status === 'pending' ? 'amber' : 'red'}
+                      label={req.status === 'pending' ? 'Waiting' : 'Declined'}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleApproveRequest(req)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F4A27A] hover:bg-[#EC9165] text-[#1A1614] text-xs font-semibold transition-colors"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      Approve
+                    </button>
+                    {req.status === 'pending' ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleDeclineRequest(req)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#EFE0D6] hover:bg-[#FEECEC] hover:text-[#B91C1C] text-[#5C4D46] text-xs font-semibold transition-colors"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        Decline
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteRequest(req)}
+                        aria-label={`Remove request from ${req.email}`}
+                        className="p-1.5 rounded-lg text-[#63534B] hover:text-[#B91C1C] hover:bg-[#FEECEC]"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleInviteStaff} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3">
           <input

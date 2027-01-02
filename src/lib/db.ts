@@ -41,6 +41,7 @@ import {
   toSafeId,
 } from './format';
 import type {
+  AccessRequestRecord,
   BatchCostRecord,
   BatchRecord,
   CompetitorPriceRecord,
@@ -255,6 +256,93 @@ export async function updateRoleStatus(uid: string, role: UserRole, active: bool
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `roles/${uid}`);
+  }
+}
+
+export async function ensurePendingAccessRequest(params: {
+  uid: string;
+  email: string;
+  displayName: string;
+}): Promise<'pending' | 'declined' | 'paused'> {
+  const { uid, email, displayName } = params;
+  try {
+    const roleSnap = await getDoc(doc(db, 'roles', uid));
+    if (roleSnap.exists()) {
+      const roleData = roleSnap.data() as RoleRecord;
+      if (!roleData.active) return 'paused';
+    }
+
+    const reqRef = doc(db, 'accessRequests', uid);
+    const reqSnap = await getDoc(reqRef);
+    if (reqSnap.exists()) {
+      const existing = reqSnap.data() as AccessRequestRecord;
+      return existing.status === 'declined' ? 'declined' : 'pending';
+    }
+
+    const now = new Date().toISOString();
+    const record: AccessRequestRecord = {
+      uid,
+      email: email.trim().toLowerCase().slice(0, 200),
+      displayName: (displayName.trim() || email.split('@')[0] || 'Staff Member').slice(0, 120),
+      status: 'pending',
+      requestedAt: now,
+      updatedAt: now,
+    };
+    await setDoc(reqRef, record);
+    return 'pending';
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `accessRequests/${uid}`);
+  }
+}
+
+export async function listAccessRequests(): Promise<AccessRequestRecord[]> {
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'accessRequests'), orderBy('requestedAt', 'desc'), limit(100)),
+    );
+    return snap.docs.map((d) => d.data() as AccessRequestRecord);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'accessRequests');
+  }
+}
+
+export async function approveAccessRequest(req: AccessRequestRecord): Promise<void> {
+  const now = new Date().toISOString();
+  try {
+    const batch = writeBatch(db);
+    const roleRecord: RoleRecord = {
+      uid: req.uid,
+      email: req.email.trim().toLowerCase().slice(0, 200),
+      displayName: (req.displayName.trim() || req.email.split('@')[0] || 'Staff Member').slice(0, 120),
+      role: 'staff',
+      active: true,
+      createdAt: now,
+      updatedAt: now,
+    };
+    batch.set(doc(db, 'roles', req.uid), roleRecord);
+    batch.delete(doc(db, 'accessRequests', req.uid));
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `roles/${req.uid}`);
+  }
+}
+
+export async function declineAccessRequest(uid: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'accessRequests', uid), {
+      status: 'declined',
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `accessRequests/${uid}`);
+  }
+}
+
+export async function deleteAccessRequest(uid: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'accessRequests', uid));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `accessRequests/${uid}`);
   }
 }
 
